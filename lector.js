@@ -34,4 +34,18 @@ function leerTextos(txt){
   if(ia)av.push('Tu texto dice que marques Sí en contenido con IA. Revísalo.');
   return{nombre:x.nombre,title,desc,hash:hash.join(' '),tags:tags.join(', '),when,syn:ia?'si':'',kids:kids?'no':'',portada:j('portada'),comentario:j('comentario'),tiktok:j('tiktok'),instagram:j('instagram'),facebook:j('facebook'),avisos:av}})
 }
-if(typeof module!=='undefined')module.exports=leerTextos;
+// Une cada ficha con su video y su portada por el nombre del archivo. Si hay duda, lo deja vacío y avisa.
+function emparejar(fichas,videos,fotos){
+ const n=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[_\-.\s]+/g,' ').trim(),base=f=>n(f.name.replace(/\.[^.]+$/,'')),num=(f,i)=>new RegExp('^(video |parte )?0*'+i+'( |$)').test(base(f)),av=[];
+ const uno=(l,quien,que)=>{if(l.length>1)av.push('Hay varios archivos para '+que+' de «'+quien+'». Elige el correcto.');return l.length===1?l[0]:null};
+ const sh=/\bshorts?\b/,r=fichas.map(x=>{
+  const m=/^Short (\d+)/i.exec(x.nombre),solo=fichas.length===1;let v,c;
+  if(m){const s=f=>new RegExp('\\bshorts? ?0*'+m[1]+'(\\D|$)').test(base(f));v=videos.filter(s);if(!v.length&&!videos.some(f=>sh.test(base(f))))v=videos.filter(f=>!/largo/.test(base(f))&&num(f,m[1]));c=fotos.filter(f=>s(f)||new RegExp('\\b(portada|cover|miniatura) ?0*'+m[1]+'(\\D|$)').test(base(f)));if(solo&&!v.length)v=videos;if(solo&&!c.length)c=fotos}
+  else if(solo){v=videos;c=fotos.filter(f=>/portada|cover/.test(base(f)));if(!c.length)c=fotos}
+  else{const k=/^Video (\d+)/i.exec(x.nombre);v=k?videos.filter(f=>num(f,k[1])):videos.filter(f=>/largo/.test(base(f)));if(!k&&!v.length)v=videos.filter(f=>!sh.test(base(f)));c=fotos.filter(f=>k?num(f,k[1]):/miniatura|thumbnail|largo/.test(base(f)))}
+  const d=x.portada?fotos.filter(f=>n(f.name)===n(x.portada)):[];
+  return{v:uno(v,x.nombre,'el video'),c:uno(d.length?d:c,x.nombre,'la portada')}});
+ for(const k of['v','c'])for(const a of r)if(a[k]&&r.filter(b=>b[k]===a[k]).length>1){const f=a[k];av.push('«'+f.name+'» servía para varios videos. Elígelo tú.');for(const b of r)if(b[k]===f)b[k]=null}
+ return{pares:r,avisos:av}
+}
+if(typeof module!=='undefined')module.exports={leerTextos,emparejar};
