@@ -2,7 +2,7 @@
 function leerTextos(txt){
  const plano=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().trim();
  const MES=['ENERO','FEBRERO','MARZO','ABRIL','MAYO','JUNIO','JULIO','AGOSTO','SEPTIEMBRE','OCTUBRE','NOVIEMBRE','DICIEMBRE'];
- const CLAVES=[[/^OTROS TITULOS|^TITULOS? ALTERNATIV/,'nada'],[/^TITULO$/,'title'],[/^(DESCRIPCION|TEXTO)$/,'desc'],[/^HASHTAGS?$/,'hash'],[/^(ETIQUETAS|TAGS|PALABRAS CLAVE)$/,'tags'],[/^COMENTARIO( FIJADO| PARA FIJAR)?$/,'comentario'],[/^(MINIATURA|PORTADA)$/,'portada'],[/^TIK ?TOK$/,'tiktok'],[/^INSTAGRAM$/,'instagram'],[/^FACEBOOK$/,'facebook'],[/^(FECHA|PUBLICAR|PROGRAMAR|CUANDO)$/,'fecha']];
+ const CLAVES=[[/^(OTROS|MAS) TITULOS|^TITULOS? ALTERNATIV|^(OTRAS )?OPCIONES DE TITULO/,'otros'],[/^TITULO$/,'title'],[/^(DESCRIPCION|TEXTO)$/,'desc'],[/^HASHTAGS?$/,'hash'],[/^(ETIQUETAS|TAGS|PALABRAS CLAVE)$/,'tags'],[/^COMENTARIO( FIJADO| PARA FIJAR)?$/,'comentario'],[/^(MINIATURA|PORTADA)$/,'portada'],[/^TIK ?TOK$/,'tiktok'],[/^INSTAGRAM$/,'instagram'],[/^FACEBOOK$/,'facebook'],[/^(FECHA|PUBLICAR|PROGRAMAR|CUANDO)$/,'fecha']];
  const lineas=String(txt).replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n').split('\n').map(l=>l.replace(/^\s*#{1,6}\s+/,'').replace(/\*\*/g,'').replace(/\s+$/,''));
  const fichas=[];let f={nombre:'Video',c:{}},k='nada',fin=false;fichas.push(f);
  for(const l of lineas){
@@ -25,6 +25,7 @@ function leerTextos(txt){
   const sin=(s,n)=>{if(/[<>]/.test(s)){av.push('Quité los signos < y > de '+n+'.');return s.replace(/[<>]/g,'')}return s};
   let title=sin((c.title||[]).map(s=>s.trim()).find(Boolean)||'','el título'),desc=sin(d.join('\n').replace(/\n{3,}/g,'\n\n').trim(),'la descripción');
   if(!title)av.push('Falta el título.');if(title.length>100)av.push('El título tiene '+title.length+' caracteres; el máximo es 100. Acórtalo.');
+  const otros=listaTitulos((c.otros||[]).join('\n')).filter(t=>t!==title);
   if(!desc)av.push('Falta la descripción.');if(!hash.length)av.push('No encontré hashtags.');
   const vistos=new Set(),tags=[];let n=0,corte=false;for(const t of sin(j('tags'),'las etiquetas').split(/[,\n]/).map(s=>s.replace(/^[-•]\s*/,'').trim()).filter(Boolean)){const q=t.toLowerCase(),largo=t.length+(/\s/.test(t)?2:0)+1;if(vistos.has(q))continue;if(n+largo>500){corte=true;continue}vistos.add(q);n+=largo;tags.push(t)}
   if(corte)av.push('Quité etiquetas porque pasaban de 500 caracteres.');
@@ -32,8 +33,10 @@ function leerTextos(txt){
    const t=/\b(\d{1,2}):(\d{2})\s*(A|P)?/.exec(s)||/\b(\d{1,2})()\s*(A|P)\.?\s?M/.exec(s);if(a&&t){let H=+t[1];if(t[3]==='P'&&H<12)H+=12;if(t[3]==='A'&&H===12)H=0;const q=x=>String(x).padStart(2,'0');when=a+'-'+q(M)+'-'+q(D)+'T'+q(H)+':'+(t[2]||'00')}else av.push('No entendí la fecha «'+j('fecha')+'». Elígela abajo.')}
   const ia=/IA\b[^\n]*MARCA QUE SI/.test(todo),kids=/NO ES CONTENIDO PARA NINOS/.test(todo);
   if(ia)av.push('Tu texto dice que marques Sí en contenido con IA. Revísalo.');
-  return{nombre:x.nombre,title,desc,hash:hash.join(' '),tags:tags.join(', '),when,syn:ia?'si':'',kids:kids?'no':'',portada:j('portada'),comentario:j('comentario'),tiktok:j('tiktok'),instagram:j('instagram'),facebook:j('facebook'),avisos:av}})
+  return{nombre:x.nombre,title,otros,desc,hash:hash.join(' '),tags:tags.join(', '),when,syn:ia?'si':'',kids:kids?'no':'',portada:j('portada'),comentario:j('comentario'),tiktok:j('tiktok'),instagram:j('instagram'),facebook:j('facebook'),avisos:av}})
 }
+// Una opción de título por línea, sin viñetas, números ni comillas.
+function listaTitulos(s){return[...new Set(s.split('\n').map(l=>l.replace(/[<>]/g,'').replace(/^\s*(?:[-•*–—]\s*|\d{1,2}\s?[.)]\s+|[A-Z]\)\s+)/,'').trim().replace(/^[«"“](.*)[»"”]$/,'$1').trim()).filter(Boolean))]}
 // Une cada ficha con su video y su portada por el nombre del archivo. Si hay duda, lo deja vacío y avisa.
 function emparejar(fichas,videos,fotos){
  const n=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[_\-.\s]+/g,' ').trim(),base=f=>n(f.name.replace(/\.[^.]+$/,'')),num=(f,i)=>new RegExp('^(video |parte )?0*'+i+'( |$)').test(base(f)),av=[];
@@ -48,4 +51,4 @@ function emparejar(fichas,videos,fotos){
  for(const k of['v','c'])for(const a of r)if(a[k]&&r.filter(b=>b[k]===a[k]).length>1){const f=a[k];av.push('«'+f.name+'» servía para varios videos. Elígelo tú.');for(const b of r)if(b[k]===f)b[k]=null}
  return{pares:r,avisos:av}
 }
-if(typeof module!=='undefined')module.exports={leerTextos,emparejar};
+if(typeof module!=='undefined')module.exports={leerTextos,emparejar,listaTitulos};
